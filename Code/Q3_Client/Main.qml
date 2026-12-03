@@ -453,6 +453,13 @@ ApplicationWindow {
                 || "Sign-in failed. Check the homeserver."
         }
 
+        function onSessionExpired(message) {
+            root.loggedIn = false
+            root.authBusy = false
+            root.historyBusy = false
+            root.authStatus = "Your session ended. Please sign in again."
+        }
+
         function onEventsLoaded(events) {
             root.populateConversations(events)
             root.historyBusy = false

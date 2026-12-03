@@ -466,7 +466,13 @@ void ClientService::handleLiveMessage(const QString &text)
         // skipped (such as our own), so they are never requested again.
         rememberEventId(id);
     } else if (type == "error") {
+        // When server rejects token stop reconnecting and ask the user to sign in.
         qWarning() << "Live connection error:" << message.value("message").toString();
+        wantLive = false;
+        reconnectTimer.stop();
+        keepAliveTimer.stop();
+        connectTimeoutTimer.stop();
+        emit sessionExpired(message.value("message").toString());
     }
 }
 
