@@ -18,6 +18,7 @@
 #include <QJsonArray>
 
 #include "database.h"
+#include "keyroutes.h"
 #include "passwordhasher.h"
 #include "demoUser.h"
 #include "pushserver.h"
@@ -186,13 +187,14 @@ int main(int argc, char *argv[])
         return QHttpServerResponse(QJsonObject{{"id", *id}}, QHttpServerResponse::StatusCode::Created);
     });
 
+    addKeyRoutes(server, database);
+
     // temporary test route for registration
     server.route("/register", QHttpServerRequest::Method::Post, [&database, &logger](const QHttpServerRequest &request)
     {
         QJsonDocument doc = QJsonDocument::fromJson(request.body());
         QJsonObject obj = doc.object();
         QString username = obj["username"].toString();
-
         if (database.user(username))
         {
             return QHttpServerResponse("Username Taken", QHttpServerResponse::StatusCode::BadRequest);
@@ -212,6 +214,13 @@ int main(int argc, char *argv[])
             return QHttpServerResponse("Failed to create user", QHttpServerResponse::StatusCode::InternalServerError);
         }
         logger.log(QString("%1 registered").arg(username));
+        QJsonObject uploadedKeys = obj["SharedKeyBytesStorage"].toObject();
+
+        if(!addKeyBundleToDatabase(uploadedKeys, database, *userId))
+        {
+            return QHttpServerResponse("User Created, Keys Not Uploaded", QHttpServerResponse::StatusCode::Created);
+        }
+
         return QHttpServerResponse("User Created", QHttpServerResponse::StatusCode::Created);
     });
 

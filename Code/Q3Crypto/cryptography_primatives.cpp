@@ -117,7 +117,7 @@ namespace Q3Crypto
         return list;
     }
 
-    SecretData<32> generateX25519SharedSecret(EVP_PKEY_X25519_ptr peerPublicKey, EVP_PKEY_X25519_ptr privateKey)
+    SecretData<32> generateX25519SharedSecret(const EVP_PKEY_X25519_ptr& privateKey, const EVP_PKEY_X25519_ptr& peerPublicKey)
     {
         EVP_PKEY_CTX* context = EVP_PKEY_CTX_new_from_pkey(nullptr, privateKey.get(), nullptr);
         if(!context){throw std::runtime_error("Failed to create EVP_PKEY_CTX");}
@@ -192,7 +192,7 @@ namespace Q3Crypto
         }
 
         std::array<uint8_t, 64> signedStorage{};
-        size_t SignatureLength;//will end us as 64
+        size_t SignatureLength = signedStorage.size();//will end us as 64
 
         success = EVP_PKEY_sign(context, signedStorage.data(), &SignatureLength, plaintext.data(), plaintext.size()) == 1;
         if(!success)
@@ -367,7 +367,7 @@ namespace Q3Crypto
         return list;
     }
 
-    ML_KEM_1024Result encapsulateWithML_KEM_1024(EVP_PKEY_ML_KEM_1024_ptr peerPublicKey)
+    ML_KEM_1024Result encapsulateWithML_KEM_1024(const EVP_PKEY_ML_KEM_1024_ptr& peerPublicKey)
     {
         EVP_PKEY_CTX* context = EVP_PKEY_CTX_new_from_pkey(nullptr, peerPublicKey.get(), nullptr);
         if(!context){throw std::runtime_error("Failed to create EVP_PKEY_CTX");}
@@ -396,7 +396,7 @@ namespace Q3Crypto
         return result;
     }
 
-    SecretData <32> decapsulateWithML_KEM_1024(EVP_PKEY_ML_KEM_1024_ptr privateKey, const std::array<uint8_t, 1568>& ciphertext)
+    SecretData <32> decapsulateWithML_KEM_1024(const EVP_PKEY_ML_KEM_1024_ptr& privateKey, const std::array<uint8_t, 1568>& ciphertext)
     {
         EVP_PKEY_CTX* context = EVP_PKEY_CTX_new_from_pkey(nullptr, privateKey.get(), nullptr);
         if(!context){throw std::runtime_error("Failed to create EVP_PKEY_CTX");}
@@ -690,7 +690,7 @@ namespace Q3Crypto
         encoded.data()[0] = 11;
 
         std::size_t length = PrivateKeySizeEd25519;
-        if (EVP_PKEY_get_raw_public_key(key.get(), encoded.data() + 1, &length) != 1 || length != PrivateKeySizeEd25519)
+        if (EVP_PKEY_get_raw_private_key(key.get(), encoded.data() + 1, &length) != 1 || length != PrivateKeySizeEd25519)
             throw std::runtime_error("encode: failed to export ED25519 public key");
         return encoded;
     }
@@ -750,8 +750,10 @@ namespace Q3Crypto
             throw std::runtime_error("decode ML-KEM-1024 private: failed to create context");
 
         if (EVP_PKEY_keygen_init(context) != 1)
+        {
             EVP_PKEY_CTX_free(context);
             throw std::runtime_error("decode ML-KEM-1024 private: failed to initialise keygen");
+        }
 
         OSSL_PARAM parameters[2];
         parameters[0] = OSSL_PARAM_construct_octet_string(OSSL_PKEY_PARAM_ML_KEM_SEED,
@@ -760,16 +762,113 @@ namespace Q3Crypto
         parameters[1] = OSSL_PARAM_construct_end();
 
         if (EVP_PKEY_CTX_set_params(context, parameters) != 1)
+        {
             EVP_PKEY_CTX_free(context);
             throw std::runtime_error("decode ML-KEM-1024 private: OpenSSL rejected the seed");
+        }
 
         EVP_PKEY* key = nullptr;
         if (EVP_PKEY_generate(context, &key) != 1)
+        {
             EVP_PKEY_CTX_free(context);
             throw std::runtime_error("decode ML-KEM-1024 private: failed to regenerate key from seed");
+        }
 
         EVP_PKEY_CTX_free(context);
         EVP_PKEY_ML_KEM_1024_ptr returnMe(key);
         return returnMe;
     }
+
+    QString bytesToBase64(const std::uint8_t* data, std::size_t size)
+    {
+        QByteArray raw(reinterpret_cast<const char*>(data), static_cast<qsizetype>(size));
+        return QString::fromLatin1(raw.toBase64());
+    }
+
+    QJsonObject curvePrekeyToJson(const prekeyWithIdentifierBytesX25519& prekey)
+    {
+        QJsonObject json;
+        json["id"] = prekey.identifier;
+        json["publicKey"] = bytesToBase64(prekey.key.data(), prekey.key.size());
+        return json;
+    }
+
+    QJsonObject curvePrekeySignedToJson(const prekeyWithIdentifierSignedBytesX25519& prekey)
+    {
+        QJsonObject json;
+        json["id"] = prekey.identifier;
+        json["publicKey"] = bytesToBase64(prekey.key.data(), prekey.key.size());
+        json["signature"] = bytesToBase64(prekey.signature.data(), prekey.signature.size());
+        return json;
+    }
+
+    QJsonObject pqkemPrekeySignedToJson(const prekeyWithIdentifierSignedBytesML_KEM_1024& prekey)
+    {
+        QJsonObject json;
+        json["id"] = prekey.identifier;
+        json["publicKey"] = bytesToBase64(prekey.key.data(), prekey.key.size());
+        json["signature"] = bytesToBase64(prekey.signature.data(), prekey.signature.size());
+        return json;
+    }
+
+    void base64FieldToBytes(const QJsonObject& json, const char* field, std::uint8_t* out, std::size_t expectedSize)
+    {
+        QJsonValue value = json.value(QLatin1String(field));
+        if (!value.isString())
+            throw std::runtime_error(std::string("JSON: field '") + field + "' is missing or not a string");
+
+        QByteArray::FromBase64Result decoded = QByteArray::fromBase64Encoding(value.toString().toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
+        if (!decoded)
+            throw std::runtime_error(std::string("JSON: field '") + field + "' is not valid Base64");
+
+        if (static_cast<std::size_t>(decoded.decoded.size()) != expectedSize)
+            throw std::runtime_error(std::string("JSON: field '") + field + "' should decode to "
+                                     + std::to_string(expectedSize) + " bytes, got "
+                                     + std::to_string(decoded.decoded.size()));
+
+        std::memcpy(out, decoded.decoded.constData(), expectedSize);
+    }
+
+    prekeyWithIdentifierBytesX25519 curvePrekeyFromJson(const QJsonObject& json)
+    {
+        prekeyWithIdentifierBytesX25519 prekey;
+
+        QJsonValue id = json.value("id");
+        if (!id.isDouble() || static_cast<double>(id.toInt()) != id.toDouble())
+            throw std::runtime_error("JSON: curve prekey 'id' is missing or not an integer");
+        prekey.identifier = id.toInt();
+
+        base64FieldToBytes(json, "publicKey", prekey.key.data(), prekey.key.size());
+        return prekey;
+    }
+
+    prekeyWithIdentifierSignedBytesX25519 curvePrekeySignedFromJson(const QJsonObject& json)
+    {
+        prekeyWithIdentifierSignedBytesX25519 prekey;
+
+        QJsonValue id = json.value("id");
+        if (!id.isDouble() || static_cast<double>(id.toInt()) != id.toDouble())
+            throw std::runtime_error("JSON: curve prekey 'id' is missing or not an integer");
+        prekey.identifier = id.toInt();
+
+        base64FieldToBytes(json, "publicKey", prekey.key.data(), prekey.key.size());
+        base64FieldToBytes(json, "signature", prekey.signature.data(), prekey.signature.size());
+        return prekey;
+    }
+
+    prekeyWithIdentifierSignedBytesML_KEM_1024 pqkemPrekeySignedFromJson(const QJsonObject& json)
+    {
+        prekeyWithIdentifierSignedBytesML_KEM_1024 prekey;
+
+        QJsonValue id = json.value("id");
+        if (!id.isDouble() || static_cast<double>(id.toInt()) != id.toDouble())
+            throw std::runtime_error("JSON: pqkem prekey 'id' is missing or not an integer");
+        prekey.identifier = id.toInt();
+
+        base64FieldToBytes(json, "publicKey", prekey.key.data(), prekey.key.size());
+        base64FieldToBytes(json, "signature", prekey.signature.data(), prekey.signature.size());
+        return prekey;
+    }
+
+
 }

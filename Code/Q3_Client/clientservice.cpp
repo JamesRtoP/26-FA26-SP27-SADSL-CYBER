@@ -5,7 +5,7 @@
 #include <QJsonArray>
 #include "clientservice.h"
 #include <QNetworkRequest> // describes one HTTP request
-#include <Qurl>
+#include <QUrl>
 #include <QDateTime>
 
 // Longest we ever wait between reconnect attempts
@@ -19,6 +19,8 @@ static constexpr int LiveKeepAliveMs = 30000;
 
 // How long a connection attempt may take before we give up and retry.
 static constexpr int LiveConnectTimeoutMs = 10000;
+static constexpr int RequestTimeoutMs = 15000;
+#include "otherclientpublickeys.h"
 
 ClientService::ClientService(QObject *parent)
     : QObject{parent}
@@ -81,6 +83,7 @@ ClientService::ClientService(QObject *parent)
         keepAliveTimer.stop();
         awaitingPong = false;
     });
+    this->keys = nullptr;
 }
 
 /*
@@ -91,12 +94,20 @@ void ClientService::registerUser(const QString &username,
                                  const QString &password)
 {
     QNetworkRequest request(QUrl("http://127.0.0.1:8080/register"));
+    request.setTransferTimeout(RequestTimeoutMs);
 
     // tells HTTP request that body will contain JSON
     request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+
+    this->keys = std::make_unique<Q3Crypto::ClientKeyStorage>();
+
+    Q3Crypto::SharedKeyBytesStorage shareMe = this->keys->getKeyBytes();
+
     QJsonObject data;
     data["username"] = username;
     data["password"] = password;
+    data["SharedKeyBytesStorage"] = shareMe.toJson();
+
 
     // wrap JSON object in JSON document of bytes
     QByteArray jsonData = QJsonDocument(data).toJson(QJsonDocument::Compact);
@@ -114,6 +125,7 @@ void ClientService::registerUser(const QString &username,
             emit registrationSucceeded();
         } else{
             emit registrationFailed(response);
+            this->keys = nullptr;
         }
         reply->deleteLater();
     });
@@ -126,6 +138,7 @@ void ClientService::registerUser(const QString &username,
 void ClientService::loginUser(const QString &username, const QString &password)
 {
     QNetworkRequest request(QUrl("http://127.0.0.1:8080/login"));
+    request.setTransferTimeout(RequestTimeoutMs);
     request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
 
     QJsonObject data;
@@ -167,11 +180,63 @@ void ClientService::loginUser(const QString &username, const QString &password)
 }
 
 /*
- * Sends a request to the homeserver to start a chat with another user
- * Start chat -> POST /user/events
+ * Starts a chat: fetches the recipient's keys, then sends the PQXDH initial message
+ * Start chat -> GET /user/keys -> POST /user/events
  */
-void ClientService::startChat(const QString &recipient){
+void ClientService::startChat(const QString &recipient)
+{
+    if (!this->keys) {
+        emit chatFailed("Your keys are not loaded");
+        return;
+    }
+
+    // Wait for this recipient's result only, then disconnect both handlers
+    auto onSuccess = std::make_shared<QMetaObject::Connection>();
+    auto onFailure = std::make_shared<QMetaObject::Connection>();
+
+    *onSuccess = connect(this, &ClientService::publicKeysRetrieved, this,
+                         [this, recipient, onSuccess, onFailure](const QString &who, const QJsonObject &keys) {
+                             if (who != recipient)
+                                 return;
+                             disconnect(*onSuccess);
+                             disconnect(*onFailure);
+                             sendInitialMessage(recipient, keys);
+                         });
+
+    *onFailure = connect(this, &ClientService::publicKeysRetrievalFailed, this,
+                         [this, recipient, onSuccess, onFailure](const QString &who, const QString &error) {
+                             if (who != recipient)
+                                 return;
+                             disconnect(*onSuccess);
+                             disconnect(*onFailure);
+                             emit chatFailed("Could not get " + recipient + "'s keys: " + error);
+                         });
+
+    getPublicKeys(recipient);
+}
+
+/*
+ * Runs PQXDH against the fetched bundle and sends the initial message
+ */
+void ClientService::sendInitialMessage(const QString &recipient, const QJsonObject &keys)
+{
+    Q3Crypto::PQXDHInitialMessage message;
+    try {
+        Q3Crypto::otherClientPublicKeys targetsKeys(keys);   // parse the fetched bundle
+
+        Q3Crypto::EVP_PKEY_X25519_ptr EK_A = Q3Crypto::generateX25519Key();
+        Q3Crypto::SecretData<32> SK;
+        message = targetsKeys.generateInitialMessage(this->keys->getIdentityKey(), EK_A, "Initiate Chat", SK);
+        EK_A.reset();   // spec 3.3: delete the ephemeral private key once SK exists
+        this->handshakeKeys[recipient] = std::move(SK);
+
+    } catch (const std::exception &e) {
+        emit chatFailed(QString("Key Verification Failed") + e.what());
+        return;
+    }
+
     QNetworkRequest request(QUrl("http://127.0.0.1:8080/user/events"));
+    request.setTransferTimeout(RequestTimeoutMs);
     request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
 
     QJsonObject data;
@@ -179,22 +244,23 @@ void ClientService::startChat(const QString &recipient){
     data["recipient"] = recipient;
     data["sender"] = currentUsername;
     data["eventType"] = "start_chat";
-    data["data"] = "";
+    data["data"] = Q3Crypto::initialMessageToJson(message);
     data["timestamp"] = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
 
     QByteArray jsonData = QJsonDocument(data).toJson(QJsonDocument::Compact);
     QNetworkReply *reply = networkManager.post(request, jsonData);
-    connect(reply, &QNetworkReply::finished, this, [this,reply,recipient](){
+    connect(reply, &QNetworkReply::finished, this, [this, reply, recipient]() {
         int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         QString response = QString::fromUtf8(reply->readAll());
 
-        if(statusCode == 200 || statusCode == 201){
+        if (statusCode == 200 || statusCode == 201) {
             // remember the recipient locally once the homeserver accepts the chat
-            if (database && !database->addContact(recipient)){
+            if (database && !database->addContact(recipient)) {
                 qWarning() << "Failed to store contact:" << database->lastError();
             }
             emit chatStarted();
-        } else{
+        } else {
+            this->handshakeKeys.erase(recipient);   // Bob never got the message, so drop SK
             emit chatFailed(response.isEmpty() ? "Failed to start chat" : response);
         }
         reply->deleteLater();
@@ -223,6 +289,7 @@ void ClientService::sendMessage(const QString &recipient, const QString &message
     }
 
     QNetworkRequest request(QUrl("http://127.0.0.1:8080/user/events"));
+    request.setTransferTimeout(RequestTimeoutMs);
     request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
 
     QJsonObject data;
@@ -230,7 +297,8 @@ void ClientService::sendMessage(const QString &recipient, const QString &message
     data["recipient"] = recipient;
     data["sender"] = currentUsername;
     data["eventType"] = "message";
-    data["data"] = message; // TO-DO: Encrypt Message
+    Q3Crypto::AES_256Result result = Q3Crypto::encryptWithAES_256_GCM(this->handshakeKeys[recipient], std::vector<uint8_t>(message.toStdString().begin(), message.toStdString().end()), std::vector<uint8_t>());
+    data["data"] = Q3Crypto::AESR_256ResultToJson(result); // TO-DO: Encrypt Message
     data["timestamp"] = sentAt.toString(Qt::ISODate);
 
     QByteArray jsonData = QJsonDocument(data).toJson(QJsonDocument::Compact);
@@ -269,6 +337,7 @@ void ClientService::loadEvents()
 
     QNetworkRequest request(
         QUrl("http://127.0.0.1:8080/user/events"));
+    request.setTransferTimeout(RequestTimeoutMs);
 
     request.setHeader(
         QNetworkRequest::ContentTypeHeader,
@@ -347,6 +416,12 @@ void ClientService::loadEvents()
                     // only fetches what is newer than this.
                     rememberEventId(wrapper.value("id").toInteger());
                 }
+                if(event.value("eventType").toString() == "start_chat")
+                {
+                    Q3Crypto::SecretData<32> SK = this->keys->getSKFromInitialMessage(Q3Crypto::initialMessageFromJson(event.value("data").toObject()));
+                    this->handshakeKeys[event.value("sender").toString()]= std::move(SK);
+                }
+
             } else {
                 event = wrapper;
             }
@@ -637,4 +712,101 @@ void ClientService::checkLiveConnection()
 
     awaitingPong = true;
     liveSocket.ping();
+}
+
+ * Uploads the signed-in user's public keys to the homeserver.
+ * Only public keys, IDs, and signatures belong in keys; private keys stay local.
+ * Reports the result through publicKeysPushed() or publicKeysPushFailed().
+ */
+void ClientService::pushPublicKeys(const QJsonObject &keys)
+{
+    if (authToken.isEmpty() || currentUsername.isEmpty()) {
+        emit publicKeysPushFailed("Sign in before uploading keys");
+        return;
+    }
+
+    if (keys.isEmpty()) {
+        emit publicKeysPushFailed("No public keys to upload");
+        return;
+    }
+
+    QNetworkRequest request(QUrl("http://127.0.0.1:8080/user/keys"));
+    request.setTransferTimeout(RequestTimeoutMs);
+    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+
+    QJsonObject data;
+    data["authToken"] = authToken;
+    data["username"] = currentUsername;
+    data["keys"] = keys;
+
+    QByteArray jsonData = QJsonDocument(data).toJson(QJsonDocument::Compact);
+    QNetworkReply *reply = networkManager.post(request, jsonData);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        const int statusCode =
+            reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QString response = QString::fromUtf8(reply->readAll());
+
+        if (reply->error() == QNetworkReply::NoError
+            && (statusCode == 200 || statusCode == 201 || statusCode == 204)) {
+            emit publicKeysPushed();
+        } else {
+            emit publicKeysPushFailed(
+                response.isEmpty() ? reply->errorString() : response);
+        }
+
+        reply->deleteLater();
+    });
+}
+
+/*
+ * Retrieves a recipient's public-key bundle from the homeserver.
+ * Reports the bundle or an error through the retrieval signals.
+ */
+void ClientService::getPublicKeys(const QString &recipient)
+{
+    if (authToken.isEmpty() || currentUsername.isEmpty()) {
+        emit publicKeysRetrievalFailed(recipient, "Sign in before retrieving keys");
+        return;
+    }
+
+    if (recipient.trimmed().isEmpty()) {
+        emit publicKeysRetrievalFailed(recipient, "Enter a recipient");
+        return;
+    }
+
+    QNetworkRequest request(QUrl("http://127.0.0.1:8080/user/keys"));
+    request.setTransferTimeout(RequestTimeoutMs);
+    data["recipient"] = recipient;
+
+    const QByteArray jsonData =
+        QJsonDocument(data).toJson(QJsonDocument::Compact);
+
+    QNetworkReply *reply = networkManager.sendCustomRequest(
+        request, QByteArrayLiteral("GET"), jsonData);
+
+    connect(reply, &QNetworkReply::finished, this, [this, reply, recipient]() {
+        const int statusCode =
+            reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QByteArray response = reply->readAll();
+
+        if (reply->error() != QNetworkReply::NoError || statusCode != 200) {
+            const QString message = QString::fromUtf8(response);
+            emit publicKeysRetrievalFailed(
+                recipient,
+                message.isEmpty() ? reply->errorString() : message);
+        } else {
+            const QJsonDocument document = QJsonDocument::fromJson(response);
+
+            if (!document.isObject()
+                || !document.object().value("keys").isObject()) {
+                emit publicKeysRetrievalFailed(
+                    recipient, "Invalid public-key response");
+            } else {
+                emit publicKeysRetrieved(
+                    recipient, document.object().value("keys").toObject());
+            }
+        }
+
+        reply->deleteLater();
+    });
 }

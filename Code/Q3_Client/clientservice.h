@@ -8,8 +8,11 @@
 #include <QVariantList>
 #include <memory>
 #include <QWebSocket>
+#include <QJsonObject>
 
 #include "clientdatabase.h"
+#include "clientkeystorage.h"
+#include "SecretData.h"
 
 class ClientService : public QObject
 {
@@ -41,6 +44,9 @@ public:
         const QString &recipient,
         int limit = 100);
 
+    Q_INVOKABLE void pushPublicKeys(const QJsonObject &keys);
+    Q_INVOKABLE void getPublicKeys(const QString &recipient);
+
 signals:
     void loginSucceeded(const QString &authToken);
     void loginFailed(const QString &message);
@@ -60,7 +66,18 @@ signals:
     void registrationSucceeded();
     void registrationFailed(const QString &message);
 
+    void publicKeysPushed();
+    void publicKeysPushFailed(const QString &message);
+
+    void publicKeysRetrieved(const QString &recipient,
+                             const QJsonObject &keys);
+    void publicKeysRetrievalFailed(const QString &recipient,
+                                   const QString &message);
+
 private:
+    std::unique_ptr<Q3Crypto::ClientKeyStorage> keys;
+    std::unordered_map<QString, Q3Crypto::SecretData<32>> handshakeKeys;
+
     bool openDatabase(const QString &username);
 
     QNetworkAccessManager networkManager;
@@ -107,6 +124,8 @@ private:
 
     // Heartbeat tick: drops the connection if our last ping went unanswered.
     void checkLiveConnection();
+    void sendInitialMessage(const QString &recipient, const QJsonObject &keys);
+
 };
 
 #endif // CLIENTSERVICE_H

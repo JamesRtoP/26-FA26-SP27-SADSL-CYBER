@@ -17,6 +17,10 @@ if (EXISTS "${CMAKE_CURRENT_LIST_DIR}/importedcontent/CMakeLists.txt")
     add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/importedcontent)
 endif()
 
+if (NOT TARGET Q3Crypto)
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../Q3Crypto ${CMAKE_BINARY_DIR}/Q3Crypto)
+endif()
+
 
 qt_add_executable(apphomeserver
     main.cpp
@@ -28,6 +32,8 @@ qt_add_executable(apphomeserver
     logmodel.cpp
     logger.h
     logger.cpp
+    keyroutes.h
+    keyroutes.cpp
 )
 
 # Lets main.cpp save the log file inside the homeserver source folder.
@@ -64,6 +70,8 @@ target_link_libraries(apphomeserver
     PRIVATE Qt6::Sql
     PRIVATE Qt6::WebSockets   # new: lets us use QWebSocketServer
     PRIVATE OpenSSL::Crypto
+    PRIVATE Q3Crypto
+
 )
 
 install(TARGETS apphomeserver

@@ -4,6 +4,7 @@
 #include "cryptography_primatives.h"
 #include "identitykeypair.h"
 #include "sharedKeyBytesStorage.h"
+#include "pqxdh_functions.h"
 namespace Q3Crypto
 {
     class ClientKeyStorage
@@ -17,11 +18,15 @@ namespace Q3Crypto
         int nextpqkemBulkPrekeysIdentifier;
         std::vector<prekeyWithIdentifierML_KEM_1024> pqkemBulkPrekeys;
 
+        std::vector<prekeyWithIdentifierBytesX25519> getCurveBulkPrekeyBytes();
+
     public:
         ClientKeyStorage();
         //ClientKeyStorage(identityKeyPairBytes identity_key_bytes, );
+        SharedKeyBytesStorage getKeyBytes();
+        IdentityKeyPair& getIdentityKey();
+        SecretData<32> getSKFromInitialMessage(PQXDHInitialMessage message);
 
-        //SharedKeyBytesStorage getKeyBytes();
     };
 }
 #endif // CLIENTKEYSTORAGE_H
