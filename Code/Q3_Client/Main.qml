@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import QtQuick.Effects
 
 ApplicationWindow {
     id: root
@@ -32,6 +33,7 @@ ApplicationWindow {
     title: "Q3-Chat"
     color: root.chatBackground
     font.family: "Segoe UI"
+    FontLoader { id: titleFont; source: "fonts/Regular.ttf" }
     // Session preferences.
     property bool lightChat: false
     property int chatFontSize: 16
@@ -995,14 +997,44 @@ ApplicationWindow {
                         anchors.margins: 32
                         spacing: 0
 
-                        Text {
+                        Item {
                             Layout.fillWidth: true
-                            text: "Q3-Chat"
-                            color: root.accent
-                            font.family: "ROG FONTS"
-                            font.pixelSize: 33
-                            font.weight: Font.Bold
-                            horizontalAlignment: Text.AlignHCenter
+                            Layout.preferredHeight: titleText.implicitHeight * 0.85
+
+                            Text {
+                                id: titleText
+                                anchors.centerIn: parent
+                                width: parent.width / 1.15   // leave room for the stretch
+                                text: "Q3-Chat"
+                                color: root.accent
+                                font.family: titleFont.font.family
+                                font.pixelSize: 57
+                                style: Text.Raised
+                                styleColor: "#05090D"
+                                font.letterSpacing: 4
+                                fontSizeMode: Text.HorizontalFit
+                                minimumPixelSize: 24
+                                horizontalAlignment: Text.AlignHCenter
+                                visible: false   // the glow effect below draws it
+                            }
+
+                            MultiEffect {
+                                source: titleText
+                                anchors.fill: titleText
+                                shadowEnabled: true
+                                shadowColor: root.accent
+                                shadowBlur: 0.6
+                                blurMax: 56
+                                shadowHorizontalOffset: 0
+                                shadowVerticalOffset: 0
+                                transform: Scale { origin.x: titleText.width / 2; xScale: 1.15 }
+                            }
+                            transform: Scale {
+                                origin.x: titleText.width / 2
+                                origin.y: titleText.height / 2
+                                xScale: 1.15
+                                yScale: 0.85
+                            }
                         }
 
                         RowLayout {
@@ -1018,7 +1050,7 @@ ApplicationWindow {
                             }
 
                             Text {
-                                text: "SIGN IN"
+                                text: "SECURE ACCESS"
                                 color: root.muted
                                 font.family: "Consolas"
                                 font.pixelSize: 11
