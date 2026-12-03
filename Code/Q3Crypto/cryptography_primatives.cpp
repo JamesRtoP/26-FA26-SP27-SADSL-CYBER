@@ -789,7 +789,7 @@ namespace Q3Crypto
     {
         QJsonObject json;
         json["id"] = prekey.identifier;
-        json["key"] = bytesToBase64(prekey.key.data(), prekey.key.size());
+        json["publicKey"] = bytesToBase64(prekey.key.data(), prekey.key.size());
         return json;
     }
 
@@ -797,7 +797,7 @@ namespace Q3Crypto
     {
         QJsonObject json;
         json["id"] = prekey.identifier;
-        json["key"] = bytesToBase64(prekey.key.data(), prekey.key.size());
+        json["publicKey"] = bytesToBase64(prekey.key.data(), prekey.key.size());
         json["signature"] = bytesToBase64(prekey.signature.data(), prekey.signature.size());
         return json;
     }
@@ -806,7 +806,7 @@ namespace Q3Crypto
     {
         QJsonObject json;
         json["id"] = prekey.identifier;
-        json["key"] = bytesToBase64(prekey.key.data(), prekey.key.size());
+        json["publicKey"] = bytesToBase64(prekey.key.data(), prekey.key.size());
         json["signature"] = bytesToBase64(prekey.signature.data(), prekey.signature.size());
         return json;
     }
@@ -838,7 +838,7 @@ namespace Q3Crypto
             throw std::runtime_error("JSON: curve prekey 'id' is missing or not an integer");
         prekey.identifier = id.toInt();
 
-        base64FieldToBytes(json, "key", prekey.key.data(), prekey.key.size());
+        base64FieldToBytes(json, "publicKey", prekey.key.data(), prekey.key.size());
         return prekey;
     }
 
@@ -851,7 +851,7 @@ namespace Q3Crypto
             throw std::runtime_error("JSON: curve prekey 'id' is missing or not an integer");
         prekey.identifier = id.toInt();
 
-        base64FieldToBytes(json, "key", prekey.key.data(), prekey.key.size());
+        base64FieldToBytes(json, "publicKey", prekey.key.data(), prekey.key.size());
         base64FieldToBytes(json, "signature", prekey.signature.data(), prekey.signature.size());
         return prekey;
     }
@@ -865,7 +865,7 @@ namespace Q3Crypto
             throw std::runtime_error("JSON: pqkem prekey 'id' is missing or not an integer");
         prekey.identifier = id.toInt();
 
-        base64FieldToBytes(json, "key", prekey.key.data(), prekey.key.size());
+        base64FieldToBytes(json, "publicKey", prekey.key.data(), prekey.key.size());
         base64FieldToBytes(json, "signature", prekey.signature.data(), prekey.signature.size());
         return prekey;
     }
