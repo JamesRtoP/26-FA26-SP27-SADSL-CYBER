@@ -108,4 +108,37 @@ namespace Q3Crypto
         return message;
     }
 
+    static constexpr qsizetype MaxCiphertextBytes = 1024 * 1024;   // 1 MB; raise it if you send larger payloads
+
+    QJsonObject AESR_256ResultToJson(const AES_256Result& encrypted)
+    {
+        QJsonObject json;
+        json["nonce"] = bytesToBase64(encrypted.nonce.data(), encrypted.nonce.size());
+        json["ciphertext"] = bytesToBase64(encrypted.ciphertext.data(), encrypted.ciphertext.size());
+        json["tag"] = bytesToBase64(encrypted.tag.data(), encrypted.tag.size());
+        return json;
+    }
+
+    AES_256Result AESR_256ResultFromJson(const QJsonObject& json)
+    {
+        AES_256Result encrypted;
+
+        // ---- fixed-size fields ----
+        base64FieldToBytes(json, "nonce", encrypted.nonce.data(), encrypted.nonce.size());
+        base64FieldToBytes(json, "tag", encrypted.tag.data(), encrypted.tag.size());
+
+        // ---- variable-length ciphertext ----
+        QJsonValue ciphertextValue = json.value("ciphertext");
+        if (!ciphertextValue.isString())
+            throw std::runtime_error("JSON: 'ciphertext' is missing or not a string");
+        QByteArray::FromBase64Result decoded = QByteArray::fromBase64Encoding(
+            ciphertextValue.toString().toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
+        if (!decoded)
+            throw std::runtime_error("JSON: 'ciphertext' is not valid Base64");
+        if (decoded.decoded.size() > MaxCiphertextBytes)
+            throw std::runtime_error("JSON: 'ciphertext' is too large");
+        encrypted.ciphertext.assign(decoded.decoded.begin(), decoded.decoded.end());
+
+        return encrypted;
+    }
 }

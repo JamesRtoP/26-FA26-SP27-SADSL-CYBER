@@ -28,5 +28,9 @@ namespace Q3Crypto
 
     QJsonObject initialMessageToJson(const PQXDHInitialMessage& message);
     PQXDHInitialMessage initialMessageFromJson(const QJsonObject& json);
+
+    QJsonObject AESR_256ResultToJson(const AES_256Result& encrypted);
+    AES_256Result AESR_256ResultFromJson(const QJsonObject& json);
+
 }
 #endif // PQXDH_FUNCTIONS_H

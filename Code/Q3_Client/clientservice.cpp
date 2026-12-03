@@ -228,7 +228,8 @@ void ClientService::sendMessage(const QString &recipient, const QString &message
     data["recipient"] = recipient;
     data["sender"] = currentUsername;
     data["eventType"] = "message";
-    data["data"] = message; // TO-DO: Encrypt Message
+    Q3Crypto::AES_256Result result = Q3Crypto::encryptWithAES_256_GCM(this->handshakeKeys[recipient], std::vector<uint8_t>(message.toStdString().begin(), message.toStdString().end()), std::vector<uint8_t>());
+    data["data"] = Q3Crypto::AESR_256ResultToJson(result); // TO-DO: Encrypt Message
     data["timestamp"] = sentAt.toString(Qt::ISODate);
 
     QByteArray jsonData = QJsonDocument(data).toJson(QJsonDocument::Compact);
