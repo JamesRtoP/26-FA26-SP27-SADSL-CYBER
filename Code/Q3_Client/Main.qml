@@ -1009,6 +1009,7 @@ ApplicationWindow {
                                 color: root.accent
                                 font.family: titleFont.font.family
                                 font.pixelSize: 57
+                                anchors.horizontalCenterOffset: -1
                                 style: Text.Raised
                                 styleColor: "#05090D"
                                 font.letterSpacing: 4
@@ -1039,7 +1040,7 @@ ApplicationWindow {
 
                         RowLayout {
                             Layout.fillWidth: true
-                            Layout.topMargin: 22
+                            Layout.topMargin: 14
                             Layout.bottomMargin: 28
                             spacing: 12
 
