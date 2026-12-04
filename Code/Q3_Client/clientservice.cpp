@@ -567,8 +567,10 @@ void ClientService::processEvent(qint64 id, const QJsonObject &body)
         if(!sentAt.isValid()){
             sentAt = QDateTime::currentDateTimeUtc();
         }
-        const QString text = body.value("data").toString(); //TO-DO: Decrypt message
-
+        Q3Crypto::AES_256Result encrypted = Q3Crypto::AESR_256ResultFromJson(body.value("data").toObject()); //TO-DO: Decrypt message
+        std::vector<uint8_t> plaintext = Q3Crypto::decryptWithAES_256_GCM(this->handshakeKeys[sender], encrypted, std::vector<uint8_t>());
+        std::string str(plaintext.begin(), plaintext.end());
+        const QString text = QString::fromStdString(str);
         // Make sure sender is in our contacts, then store message
         const std::optional<qint64> contactId = database->addContact(sender);
         if(!contactId || !database->addMessage(*contactId, MessageDirection::Incoming,
@@ -713,7 +715,7 @@ void ClientService::checkLiveConnection()
     awaitingPong = true;
     liveSocket.ping();
 }
-
+/*
  * Uploads the signed-in user's public keys to the homeserver.
  * Only public keys, IDs, and signatures belong in keys; private keys stay local.
  * Reports the result through publicKeysPushed() or publicKeysPushFailed().
@@ -776,6 +778,11 @@ void ClientService::getPublicKeys(const QString &recipient)
 
     QNetworkRequest request(QUrl("http://127.0.0.1:8080/user/keys"));
     request.setTransferTimeout(RequestTimeoutMs);
+    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+
+    QJsonObject data;
+    data["username"] = currentUsername;
+    data["authToken"] = authToken;
     data["recipient"] = recipient;
 
     const QByteArray jsonData =
