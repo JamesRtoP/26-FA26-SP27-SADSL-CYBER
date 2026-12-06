@@ -3,11 +3,11 @@
 ### One-sentence description of the project
 Our project is an end-to-end encrypted chat application utilizing post-quantum encryption standards to remain secure once quantum computers become widespread. Additionally, our application will feature decentralized servers.
 ### Additional information about the project
-The primary objective of our project is to produce an end-to-end encrypted chat application utilizing post-quantum encryption standards, so it remains secure both today and when quantum computing has broken standard encryption schemes. Security and anonymity are paramount to our application, and it must be auditable and anonymously accessible.
+The primary objective of our project is to produce an end-to-end encrypted chat application that uses post-quantum encryption standards, so it remains secure both today and after quantum computers have broken standard encryption schemes. Security and anonymity are central to our application, and it must be auditable and usable without giving out personal information.
 
-The homeserver will handle user registration and initiating connections, then forward messages between users and store message history as a backup for clients changing devices. At no point will the homeserver be able to decrypt stored messages. The client-side application will be responsible for all message decryption, will be the sole storage location for the encryption keys, and will handle device management and device switching.
+The homeserver will handle user registration and help start conversations by handing out each user's public keys. It will then forward messages between users, including to users on other homeservers, and hold encrypted messages for users who are offline until they pick them up. At no point will the homeserver be able to decrypt stored messages. The client application will handle all encryption and decryption, will be the only place private keys are stored, and will handle linking new devices.
 
-As of Sprint 2, users can register, log in, start chats, and send/receive messages through a single homeserver. New messages are fetched from the homeserver when a user signs in. Messages are still sent as plain text; encryption, TLS, and federation are planned for upcoming sprints.
+As of Sprint 3, users can register, log in, start chats, and send/receive messages through a single homeserver. New messages now show up in real time, and the client reconnects on its own if the connection drops. Starting a chat runs the PQXDH key exchange, and outgoing messages are encrypted on the Encryption branch. The receiving side cannot decrypt messages yet. Decryption, the Double Ratchet and SPQR, TLS, and federation are planned for upcoming sprints.
 ## Installation
 ### Prerequisites
 Qt Creator (Qt 6),
@@ -101,6 +101,7 @@ The homeserver stores users, sessions, and events in PostgreSQL using Qt SQL's Q
 - [Class Reports](https://github.com/JamesRtoP/26-FA26-SP27-SADSL-CYBER/tree/main/Reports)
 - [Sprint_1 Report](https://github.com/JamesRtoP/26-FA26-SP27-SADSL-CYBER/blob/main/Sprints/Sprints_1/Sprint_Report/Sprint1_Report.md)
 - [Sprint_2 Report](https://github.com/JamesRtoP/26-FA26-SP27-SADSL-CYBER/blob/main/Sprints/Sprints_2/Sprint_Report/Sprint2_Report.md)
+- [Sprint_3 Report](https://github.com/JamesRtoP/26-FA26-SP27-SADSL-CYBER/blob/main/Sprints/Sprint_3/Sprint_Report/Sprint3_Report.md)
 - [Testing Guide](TESTING.md)
 - [Homeserver Database](Code/homeserver/DATABASE.md)
 - [Client Database](Code/Q3_Client/DATABASE.md)
