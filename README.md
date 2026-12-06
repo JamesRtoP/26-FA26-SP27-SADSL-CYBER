@@ -7,7 +7,7 @@ The primary objective of our project is to produce an end-to-end encrypted chat 
 
 The homeserver will handle user registration and help start conversations by handing out each user's public keys. It will then forward messages between users, including to users on other homeservers, and hold encrypted messages for users who are offline until they pick them up. At no point will the homeserver be able to decrypt stored messages. The client application will handle all encryption and decryption, linking new devices, and be the only place private keys are stored.
 
-As of Sprint 3, users can register, log in, start chats, and send/receive messages through a single homeserver. New messages now show up in real time, and the client reconnects on its own if the connection drops. Starting a chat runs the PQXDH key exchange, and outgoing messages are encrypted on the Encryption branch. The receiving side cannot decrypt messages yet. Decryption, the Double Ratchet and SPQR, TLS, and federation are planned for upcoming sprints.
+As of Sprint 3, users can register, log in, start chats, and send/receive messages through a single homeserver. New messages now show up in real time, and the client reconnects on its own if the connection drops. Starting a chat runs the PQXDH key exchange, and outgoing messages are encrypted on the Encryption branch. The receiving side cannot decrypt messages yet. Decryption, the Double Ratchet, SPQR, TLS, and federation are planned for upcoming sprints.
 ## Installation
 ### Prerequisites
 Qt Creator (Qt 6),
