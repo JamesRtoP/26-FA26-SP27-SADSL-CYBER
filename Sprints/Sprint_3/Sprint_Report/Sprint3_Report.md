@@ -1,14 +1,14 @@
-# Sprint 1 Report (8/24/26 - 10/11/26)
+# Sprint 1 Report (11/8/26 - 12/5/26)
 
-## YouTube [link](https://www.youtube.com/watch?v=RNDKy8bVzPg) of Sprint 1 Video
+## YouTube [link](To be added later) of Sprint 2 Video
 
 ## What's New (User Facing)
- * Event Posting and Getting
- * GET Health REST Endpoint
- * Qt Metrics Dashboard
+ * Homeserver Redesign
+ * Homeserver Logging
+ * Key Exchange
 
 ## Work Summary (Developer Facing)
-We had four main objectives for our first sprint that we worked diligently to meet. Firstly, we gathered documentation from our client, James Halverson, and met every every week to accomplish this task. Secondly, we created a project description and specification documentation. Thirdly, we identified the language, libraries, and stack we wanted to use for our project. Fourthly we prepared a simple home server to demonstrate what we learned. The main barrier that we overcame was understanding the client-server architecture model.
+We had three main objectives for our first sprint that we worked diligently to meet. Firstly, We needed to give the homeserver a proper UI. Next we added a feature that records all actions taken by client applications and logs it in the homeserver. Lastly, we created our Q3Crypto library for PQXDH and encryption/decryption.
 
 ## Unfinished Work
 N/A
@@ -33,13 +33,13 @@ Please review the following code files, which were actively developed during thi
    
 ## Retrospective Summary
 Here's what went well:
-  * Team had wonderful communication.
-  * Team was on time to meetings.
+  * Good division of labor
+  * Effective work without client meetings
   * Team showed strong progress towards closing GitHub issues.
  
 Here's what we'd like to improve:
-   * Team wants to improve performance on the required class documents.
-   * Team wants to make additional progress on coding.
+   * Client Meeting attendance
+   * Team communication
   
 Here are changes we plan to implement in the next sprint:
    * Team will ask for more feedback from client.
