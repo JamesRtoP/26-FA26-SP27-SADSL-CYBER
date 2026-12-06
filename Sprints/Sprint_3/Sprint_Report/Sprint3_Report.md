@@ -50,7 +50,7 @@ N/A
 
 ## Code Files for Review
 Please review the following code files, which were actively developed during this sprint, for quality:
- * [Home Server](https://github.com/JamesRtoP/26-FA26-SP27-SADSL-CYBER/tree/Encryption/Code/homeserver)
+ * [Homeserver](https://github.com/JamesRtoP/26-FA26-SP27-SADSL-CYBER/tree/Encryption/Code/homeserver)
  * [Client](https://github.com/JamesRtoP/26-FA26-SP27-SADSL-CYBER/tree/Encryption/Code/Q3_Client)
  * [Q3Crypto Library](https://github.com/JamesRtoP/26-FA26-SP27-SADSL-CYBER/tree/Encryption/Code/Q3Crypto)
  * [Key JSON Conversion and Tests](https://github.com/JamesRtoP/26-FA26-SP27-SADSL-CYBER/tree/feat/key-json/Code/Q3_Client)
