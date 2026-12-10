@@ -60,6 +60,8 @@ signals:
     void registrationSucceeded();
     void registrationFailed(const QString &message);
 
+    void sessionExpired(const QString &message);
+
 private:
     bool openDatabase(const QString &username);
 

@@ -1,5 +1,5 @@
 /*
- * Simplle homeserver to accept and respond to GET requests
+ * Simple homeserver to accept and respond to GET requests
  */
 #include "logger.h"
 #include "logmodel.h"
@@ -146,13 +146,27 @@ int main(int argc, char *argv[])
         }
         QJsonObject event = doc.object();
 
+        // Look up the session that owns the token.
+        const QString authToken = event.value("authToken").toString();
+        const std::optional<qint64> senderId = database.sessionUser(authToken.toUtf8());
+        if (!senderId) {
+            return QHttpServerResponse("Invalid or expired token", QHttpServerResponse::StatusCode::Unauthorized);
+        }
+
+        // The sender named in the body must be the user who owns the token.
+        const QString claimedSender = event.value("sender").toString();
+        const std::optional<StoredUser> senderUser = database.user(claimedSender);
+        if (!senderUser || senderUser->id != *senderId) {
+            return QHttpServerResponse("Sender does not match token", QHttpServerResponse::StatusCode::Unauthorized);
+        }
+
         // The client includes its session token in the request. That token is a password
         // for its account, so it must never be stored with the event or sent to the
         // recipient. Remove it before doing anything else with the event.
         event.remove("authToken");
 
         QList<qint64> userIDs;
-        userIDs.append(database.user(event.value("sender").toString())->id);
+        userIDs.append(*senderId);
         std::optional<StoredUser> storedUser = database.user(event.value("recipient").toString());
         if(!storedUser.has_value())
         {

@@ -42,6 +42,7 @@ qt_add_qml_module(appQ3_Client
     URI Q3_Client
     QML_FILES
         Main.qml
+        RESOURCES fonts/Regular.ttf
         SOURCES clientservice.h clientservice.cpp
         SOURCES clientdatabase.h clientdatabase.cpp
         #SOURCES pqxdh_key_manager.h pqxdh_key_manager.cpp
