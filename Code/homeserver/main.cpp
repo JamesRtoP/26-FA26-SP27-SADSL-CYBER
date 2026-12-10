@@ -179,9 +179,23 @@ int main(int argc, char *argv[])
         const QString type = event.value("eventType").toString();
 
         if (type == "message")
-            logger.log(QString("%1 sent a message to %2").arg(sender, recipient));
+        {
+            // Show the ciphertext the server actually holds. Only very long messages are cut short.
+            const QString ciphertext = event.value("data").toObject().value("ciphertext").toString();
+            const int maxShown = 50;
+            const QString shown = ciphertext.length() > maxShown
+                                      ? ciphertext.left(maxShown) + "..."
+                                      : ciphertext;
+            logger.log(QString("%1 sent a message to %2  |  ciphertext: %3").arg(sender, recipient, shown));
+        }
         else if (type == "start_chat")
-            logger.log(QString("%1 started a chat with %2").arg(sender, recipient));
+        {
+            // The PQXDH start message carries an ML-KEM-1024 ciphertext (should be 1568 bytes).
+            const QByteArray kem = QByteArray::fromBase64(
+                event.value("data").toObject().value("pqCiphertext").toString().toLatin1());
+            logger.log(QString("%1 started a chat with %2  |  ML-KEM ciphertext: %3 bytes")
+                           .arg(sender, recipient).arg(kem.size()));
+        }
         else
             logger.log(QString("%1 sent a %2 event to %3").arg(sender, type, recipient));
         return QHttpServerResponse(QJsonObject{{"id", *id}}, QHttpServerResponse::StatusCode::Created);
