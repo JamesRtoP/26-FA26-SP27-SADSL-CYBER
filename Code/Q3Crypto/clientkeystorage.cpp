@@ -67,16 +67,30 @@ namespace Q3Crypto
 
         auto PQPK_B_iterator = std::find_if(this->pqkemBulkPrekeys.begin(), this->pqkemBulkPrekeys.end(),
                                   [id = message.keyIdentifiers.PQPK_B_Identifier] (prekeyWithIdentifierML_KEM_1024& list){return list.identifier == id;});
-        if (PQPK_B_iterator == this->pqkemBulkPrekeys.end())
-            throw std::runtime_error("Unknown one-time pq prekey ID");
-        EVP_PKEY_ML_KEM_1024_ptr& PQPK_B = PQPK_B_iterator->key;
-        SecretData<32> SS = decapsulateWithML_KEM_1024(PQPK_B, message.PQKEMCiphertext);
+        EVP_PKEY_ML_KEM_1024_ptr* PQPK_B = nullptr;
+        if (PQPK_B_iterator != this->pqkemBulkPrekeys.end())
+        {
+            PQPK_B = &PQPK_B_iterator->key;
+        }
+        else
+        {
+            if(message.keyIdentifiers.PQPK_B_Identifier == this->lastResortpqkemKey.identifier)
+            {
+                PQPK_B = &this->lastResortpqkemKey.key;
+            }
+            else
+            {
+                throw std::runtime_error("Unknown one-time pq prekey ID");
+            }
+        }
+        SecretData<32> SS = decapsulateWithML_KEM_1024(*PQPK_B, message.PQKEMCiphertext);
         SecretData<32> SK = generateHKDFKey(concatinateKDFInputs(DH_1, DH_2, DH_3, DH_4, SS).span());
         SS.wipe();
-        std::vector<uint8_t> AD = generateAD(IK_A.getBytes(), IK_B.getPublicBytes(), PQPK_B);
+        std::vector<uint8_t> AD = generateAD(IK_A.getBytes(), IK_B.getPublicBytes(), *PQPK_B);
         decryptWithAES_256_GCM(SK, message.initialCiphertext, AD);
 
-        this->pqkemBulkPrekeys.erase(PQPK_B_iterator);
+        if(message.keyIdentifiers.PQPK_B_Identifier != this->lastResortpqkemKey.identifier)
+            this->pqkemBulkPrekeys.erase(PQPK_B_iterator);
         this->curveBulkPrekeys.erase(OPK_B_iterator);
 
         return SK;

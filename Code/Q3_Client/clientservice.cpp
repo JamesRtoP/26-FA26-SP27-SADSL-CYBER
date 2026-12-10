@@ -297,7 +297,7 @@ void ClientService::sendMessage(const QString &recipient, const QString &message
     data["recipient"] = recipient;
     data["sender"] = currentUsername;
     data["eventType"] = "message";
-    Q3Crypto::AES_256Result result = Q3Crypto::encryptWithAES_256_GCM(this->handshakeKeys[recipient], std::vector<uint8_t>(message.toStdString().begin(), message.toStdString().end()), std::vector<uint8_t>());
+    Q3Crypto::AES_256Result result = Q3Crypto::encryptWithAES_256_GCM(this->handshakeKeys[recipient], std::vector<uint8_t>(messageString.begin(), messageString.end()), std::vector<uint8_t>());
     data["data"] = Q3Crypto::AESR_256ResultToJson(result); // TO-DO: Encrypt Message
     data["timestamp"] = sentAt.toString(Qt::ISODate);
 
@@ -409,6 +409,11 @@ void ClientService::loadEvents()
             // Homeserver returns { "id": ..., "body": {...} }.
             if (wrapper.value("body").isObject()) {
                 event = wrapper.value("body").toObject();
+                if(event.value("eventType").toString() == "start_chat")
+                {
+                    Q3Crypto::SecretData<32> SK = this->keys->getSKFromInitialMessage(Q3Crypto::initialMessageFromJson(event.value("data").toObject()));
+                    this->handshakeKeys[event.value("sender").toString()]= std::move(SK);
+                }
                 if (wrapper.contains("id")) {
                     event["id"] = wrapper.value("id");
 
@@ -416,11 +421,7 @@ void ClientService::loadEvents()
                     // only fetches what is newer than this.
                     rememberEventId(wrapper.value("id").toInteger());
                 }
-                if(event.value("eventType").toString() == "start_chat")
-                {
-                    Q3Crypto::SecretData<32> SK = this->keys->getSKFromInitialMessage(Q3Crypto::initialMessageFromJson(event.value("data").toObject()));
-                    this->handshakeKeys[event.value("sender").toString()]= std::move(SK);
-                }
+
 
             } else {
                 event = wrapper;
@@ -579,6 +580,11 @@ void ClientService::processEvent(qint64 id, const QJsonObject &body)
             return;
         }
         emit messageReceived(sender, text, sentAt);
+    }
+    else if (eventType == "start_chat")
+    {
+        Q3Crypto::SecretData<32> SK = this->keys->getSKFromInitialMessage(Q3Crypto::initialMessageFromJson(body.value("data").toObject()));
+        this->handshakeKeys[body.value("sender").toString()]= std::move(SK);
     }
 }
 
