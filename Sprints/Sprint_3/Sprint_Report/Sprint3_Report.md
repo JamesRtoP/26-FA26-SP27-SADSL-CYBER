@@ -1,7 +1,8 @@
 # Sprint 3 Report (11/8/26 - 12/5/26)
 
-## YouTube [35min Demo](https://www.youtube.com/watch?v=tlXCI-JhW8o) of final project for Client.
-## YouTube [15min Demo](https://www.youtube.com/watch?v=EhvjPQnn11E) of final project for class.
+## Videos
+- YouTube [35min Demo](https://www.youtube.com/watch?v=tlXCI-JhW8o) of final project for Client.
+- YouTube [15min Demo](https://www.youtube.com/watch?v=EhvjPQnn11E) of final project for class.
 
 ## What's New (User Facing)
  * Homeserver Redesign
